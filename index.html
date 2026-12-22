@@ -54,12 +54,12 @@
   </div>
 
   <script>
-    // ======= AAPKI DETAILS =======
+    // ======= BACKUP DETAILS (Agar Sheet mein khali ho toh) =======
     const API_URL = "https://script.google.com/macros/s/AKfycbwUZI0yhU9aSQ_WYgAP_RnJomw-v-uGZJH_Dr3Jt-2rzi8ntcHuezlxk5zQaUg70ggW/exec";
-    const UPI_ID = "Jiit2261-1@okicici";
-    const RESTAURANT_NAME = "Yummy yummy cafe";
-    const WHATSAPP_NUMBER = "919170456497";
-    // =============================
+    let UPI_ID = "Jiit2261-1@okicici";
+    let RESTAURANT_NAME = "Yummy yummy cafe";
+    let WHATSAPP_NUMBER = "919170456497";
+    // ==============================================================
 
     const params = new URLSearchParams(window.location.search);
     const tableNo = params.get("table") || "1";
@@ -68,11 +68,26 @@
     let menuItems = [];
     const cart = {};
 
-    // Google Sheet se asli menu load karna
+    // Google Sheet se asli menu aur settings (UPI ID, Phone, Name) load karna
     async function loadMenu() {
       try {
         const response = await fetch(API_URL);
         const data = await response.json();
+
+        // Sheet ke Settings se UPI ID, Phone aur Name uthana
+        const settings = data.settings || data.config || {};
+        if (settings.upi || settings.upi_id || settings.UPI || settings.upiId) {
+          UPI_ID = String(settings.upi || settings.upi_id || settings.UPI || settings.upiId).trim();
+        }
+        if (settings.name || settings.restaurantName || settings.cafeName) {
+          RESTAURANT_NAME = String(settings.name || settings.restaurantName || settings.cafeName).trim();
+          document.getElementById("restName").innerText = RESTAURANT_NAME;
+          document.title = RESTAURANT_NAME + " - Digital Menu";
+        }
+        if (settings.phone || settings.whatsapp || settings.WhatsApp) {
+          WHATSAPP_NUMBER = String(settings.phone || settings.whatsapp || settings.WhatsApp).trim();
+        }
+
         const rawItems = Array.isArray(data) ? data : (data.menu || data.items || []);
 
         menuItems = rawItems.map((item, idx) => ({
