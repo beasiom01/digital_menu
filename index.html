@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Yummy yummy cafe - Digital Menu</title>
+  <title>Yummy Yummy Cafe - Digital Menu</title>
   <style>
     body { font-family: Arial, sans-serif; margin: 0; padding: 15px; background: #f4f4f4; }
     h2 { text-align: center; color: #333; margin-bottom: 5px; }
@@ -37,7 +37,7 @@
 </head>
 <body>
 
-  <h2 id="restName">Yummy yummy cafe</h2>
+  <h2 id="restName">Yummy Yummy Cafe</h2>
   <div class="table-box" id="tableInfo">Table: 1</div>
 
   <div id="menuContainer">
@@ -54,12 +54,10 @@
   </div>
 
   <script>
-    // ======= BACKUP DETAILS (Agar Sheet mein khali ho toh) =======
     const API_URL = "https://script.google.com/macros/s/AKfycbwUZI0yhU9aSQ_WYgAP_RnJomw-v-uGZJH_Dr3Jt-2rzi8ntcHuezlxk5zQaUg70ggW/exec";
-    let UPI_ID = "Jiit2261-1@okicici";
-    let RESTAURANT_NAME = "Yummy yummy cafe";
+    let UPI_ID = "";
+    let RESTAURANT_NAME = "Yummy Yummy Cafe";
     let WHATSAPP_NUMBER = "919170456497";
-    // ==============================================================
 
     const params = new URLSearchParams(window.location.search);
     const tableNo = params.get("table") || "1";
@@ -68,27 +66,26 @@
     let menuItems = [];
     const cart = {};
 
-    // Google Sheet se asli menu aur settings (UPI ID, Phone, Name) load karna
     async function loadMenu() {
       try {
         const response = await fetch(API_URL);
         const data = await response.json();
 
-        // Sheet ke Settings se UPI ID, Phone aur Name uthana
-        const settings = data.settings || data.config || {};
-        if (settings.upi || settings.upi_id || settings.UPI || settings.upiId) {
-          UPI_ID = String(settings.upi || settings.upi_id || settings.UPI || settings.upiId).trim();
+        // Sheet ke Settings se exact keys (UpiId, RestaurantName, WhatsAppNumber) uthana
+        const settings = data.settings || {};
+        if (settings.UpiId) {
+          UPI_ID = String(settings.UpiId).trim();
         }
-        if (settings.name || settings.restaurantName || settings.cafeName) {
-          RESTAURANT_NAME = String(settings.name || settings.restaurantName || settings.cafeName).trim();
+        if (settings.RestaurantName) {
+          RESTAURANT_NAME = String(settings.RestaurantName).trim();
           document.getElementById("restName").innerText = RESTAURANT_NAME;
           document.title = RESTAURANT_NAME + " - Digital Menu";
         }
-        if (settings.phone || settings.whatsapp || settings.WhatsApp) {
-          WHATSAPP_NUMBER = String(settings.phone || settings.whatsapp || settings.WhatsApp).trim();
+        if (settings.WhatsAppNumber) {
+          WHATSAPP_NUMBER = String(settings.WhatsAppNumber).trim();
         }
 
-        const rawItems = Array.isArray(data) ? data : (data.menu || data.items || []);
+        const rawItems = Array.isArray(data) ? data : (data.items || data.menu || []);
 
         menuItems = rawItems.map((item, idx) => ({
           id: item.id || idx + 1,
@@ -147,6 +144,10 @@
       const total = calculateTotal();
       if (total === 0) {
         alert("Pehle menu se koi item select karein!");
+        return;
+      }
+      if (!UPI_ID) {
+        alert("Sheet mein UPI ID nahi mili!");
         return;
       }
       const note = encodeURIComponent(`Table ${tableNo} Order`);
