@@ -6,8 +6,9 @@
   <title>Yummy yummy cafe - Digital Menu</title>
   <style>
     body { font-family: Arial, sans-serif; margin: 0; padding: 15px; background: #f4f4f4; }
-    h2 { text-align: center; color: #333; margin-bottom: 10px; }
+    h2 { text-align: center; color: #333; margin-bottom: 5px; }
     .table-box { text-align: center; margin-bottom: 15px; font-weight: bold; color: #d35400; }
+    .loading { text-align: center; color: #666; padding: 20px; font-size: 16px; }
     .menu-item {
       background: #fff; padding: 12px; margin-bottom: 10px; border-radius: 8px;
       display: flex; justify-content: space-between; align-items: center;
@@ -30,8 +31,8 @@
       width: 100%; padding: 12px; border: none; border-radius: 8px;
       font-size: 16px; font-weight: bold; color: white; cursor: pointer; margin-bottom: 8px;
     }
-    .btn-upi { background: #5f259f; } /* PhonePe/UPI Purple */
-    .btn-whatsapp { background: #25D366; } /* WhatsApp Green */
+    .btn-upi { background: #5f259f; }
+    .btn-whatsapp { background: #25D366; }
   </style>
 </head>
 <body>
@@ -39,7 +40,9 @@
   <h2 id="restName">Yummy yummy cafe</h2>
   <div class="table-box" id="tableInfo">Table: 1</div>
 
-  <div id="menuContainer"></div>
+  <div id="menuContainer">
+    <div class="loading">Menu load ho raha hai...</div>
+  </div>
 
   <div class="cart-summary">
     <div class="total-row">
@@ -52,28 +55,41 @@
 
   <script>
     // ======= AAPKI DETAILS =======
+    const API_URL = "https://script.google.com/macros/s/AKfycbwUZI0yhU9aSQ_WYgAP_RnJomw-v-uGZJH_Dr3Jt-2rzi8ntcHuezlxk5zQaUg70ggW/exec";
     const UPI_ID = "Jiit2261-1@okicici";
     const RESTAURANT_NAME = "Yummy yummy cafe";
     const WHATSAPP_NUMBER = "919170456497";
     // =============================
 
-    document.getElementById("restName").innerText = RESTAURANT_NAME;
-
-    // URL se automatic table number uthana (e.g. ?table=5)
     const params = new URLSearchParams(window.location.search);
     const tableNo = params.get("table") || "1";
     document.getElementById("tableInfo").innerText = "Table No: " + tableNo;
 
-    // Sample Menu Items (Baad mein yahan apne items aur price change kar sakte hain)
-    const menuItems = [
-      { id: 1, name: "Veg Burger", price: 60 },
-      { id: 2, name: "Paneer Roll", price: 90 },
-      { id: 3, name: "Cold Coffee", price: 80 },
-      { id: 4, name: "Masala Maggi", price: 50 },
-      { id: 5, name: "French Fries", price: 70 }
-    ];
-
+    let menuItems = [];
     const cart = {};
+
+    // Google Sheet se asli menu load karna
+    async function loadMenu() {
+      try {
+        const response = await fetch(API_URL);
+        const data = await response.json();
+        const rawItems = Array.isArray(data) ? data : (data.menu || data.items || []);
+
+        menuItems = rawItems.map((item, idx) => ({
+          id: item.id || idx + 1,
+          name: item.name || item.Name || item.item || item.Item || "Item",
+          price: Number(item.price || item.Price || item.rate || item.Rate || 0)
+        }));
+
+        if (menuItems.length === 0) {
+          document.getElementById("menuContainer").innerHTML = "<div class='loading'>Sheet mein koi menu item nahi mila.</div>";
+          return;
+        }
+        renderMenu();
+      } catch (err) {
+        document.getElementById("menuContainer").innerHTML = "<div class='loading'>Menu load karne mein dikkat aayi. Page refresh karein.</div>";
+      }
+    }
 
     function renderMenu() {
       const container = document.getElementById("menuContainer");
@@ -112,7 +128,6 @@
       return total;
     }
 
-    // 1. UPI Payment Function
     function payViaUPI() {
       const total = calculateTotal();
       if (total === 0) {
@@ -125,7 +140,6 @@
       window.location.href = upiUrl;
     }
 
-    // 2. WhatsApp Order Function
     function orderOnWhatsApp() {
       const total = calculateTotal();
       if (total === 0) {
@@ -144,7 +158,7 @@
       window.open(waUrl, "_blank");
     }
 
-    renderMenu();
+    loadMenu();
   </script>
 
 </body>
