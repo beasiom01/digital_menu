@@ -152,7 +152,7 @@
       }
       const note = encodeURIComponent(`Table ${tableNo} Order`);
       const name = encodeURIComponent(RESTAURANT_NAME);
-      const upiUrl = `upi://pay?pa=${UPI_ID}&pn=${name}&am=${total}&cu=INR&tn=${note}`;
+      const upiUrl = `upi://pay?pa=${UPI_ID}&pn=${name}&am=${total}&cu=INR&tn=${note}&mode=02`;
       window.location.href = upiUrl;
     }
 
