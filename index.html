@@ -28,7 +28,7 @@
     }
     .total-row { display: flex; justify-content: space-between; font-size: 18px; font-weight: bold; margin-bottom: 12px; }
     .btn {
-      width: 100%; padding: 12px; border: none; border-radius: 8px;
+      width: 100%; padding: 13px; border: none; border-radius: 8px;
       font-size: 16px; font-weight: bold; color: white; cursor: pointer; margin-bottom: 8px;
     }
     .btn-upi { background: #5f259f; }
@@ -71,19 +71,14 @@
         const response = await fetch(API_URL);
         const data = await response.json();
 
-        // Sheet ke Settings se exact keys (UpiId, RestaurantName, WhatsAppNumber) uthana
         const settings = data.settings || {};
-        if (settings.UpiId) {
-          UPI_ID = String(settings.UpiId).trim();
-        }
+        if (settings.UpiId) UPI_ID = String(settings.UpiId).trim();
         if (settings.RestaurantName) {
           RESTAURANT_NAME = String(settings.RestaurantName).trim();
           document.getElementById("restName").innerText = RESTAURANT_NAME;
           document.title = RESTAURANT_NAME + " - Digital Menu";
         }
-        if (settings.WhatsAppNumber) {
-          WHATSAPP_NUMBER = String(settings.WhatsAppNumber).trim();
-        }
+        if (settings.WhatsAppNumber) WHATSAPP_NUMBER = String(settings.WhatsAppNumber).trim();
 
         const rawItems = Array.isArray(data) ? data : (data.items || data.menu || []);
 
@@ -152,7 +147,7 @@
       }
       const note = encodeURIComponent(`Table ${tableNo} Order`);
       const name = encodeURIComponent(RESTAURANT_NAME);
-      const upiUrl = `upi://pay?pa=${UPI_ID}&pn=${name}&am=${total}&cu=INR&tn=${note}&mode=02`;
+      const upiUrl = `upi://pay?pa=${UPI_ID}&pn=${name}&mc=5812&am=${total}&cu=INR&tn=${note}&tr=${Date.now()}`;
       window.location.href = upiUrl;
     }
 
