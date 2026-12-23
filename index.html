@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Yummy Yummy Cafe - Digital Menu</title>
+  <title>Digital Menu</title>
   <style>
     body { font-family: Arial, sans-serif; margin: 0; padding: 15px; background: #f4f4f4; }
     h2 { text-align: center; color: #333; margin-bottom: 5px; }
@@ -37,7 +37,7 @@
 </head>
 <body>
 
-  <h2 id="restName">Yummy Yummy Cafe</h2>
+  <h2 id="restName">Loading...</h2>
   <div class="table-box" id="tableInfo">Table: 1</div>
 
   <div id="menuContainer">
@@ -55,9 +55,11 @@
 
   <script>
     const API_URL = "https://script.google.com/macros/s/AKfycbwUZI0yhU9aSQ_WYgAP_RnJomw-v-uGZJH_Dr3Jt-2rzi8ntcHuezlxk5zQaUg70ggW/exec";
+    const CACHE_KEY = "cafe_menu_cache_v2";
+
     let UPI_ID = "";
-    let RESTAURANT_NAME = "Yummy Yummy Cafe";
-    let WHATSAPP_NUMBER = "919170456497";
+    let RESTAURANT_NAME = "";
+    let WHATSAPP_NUMBER = "";
 
     const params = new URLSearchParams(window.location.search);
     const tableNo = params.get("table") || "1";
@@ -66,35 +68,49 @@
     let menuItems = [];
     const cart = {};
 
+    function applyData(data) {
+      const settings = data.settings || {};
+      if (settings.UpiId) {
+        UPI_ID = String(settings.UpiId).trim();
+      }
+      if (settings.RestaurantName) {
+        RESTAURANT_NAME = String(settings.RestaurantName).trim();
+        document.getElementById("restName").innerText = RESTAURANT_NAME;
+        document.title = RESTAURANT_NAME + " - Digital Menu";
+      }
+      if (settings.WhatsAppNumber) {
+        WHATSAPP_NUMBER = String(settings.WhatsAppNumber).trim();
+      }
+
+      const rawItems = Array.isArray(data) ? data : (data.items || data.menu || []);
+      menuItems = rawItems.map((item, idx) => ({
+        id: item.id || idx + 1,
+        name: item.name || item.Name || item.item || item.Item || "Item",
+        price: Number(item.price || item.Price || item.rate || item.Rate || 0)
+      }));
+
+      if (menuItems.length > 0) {
+        renderMenu();
+      }
+    }
+
     async function loadMenu() {
+      const cached = localStorage.getItem(CACHE_KEY);
+      if (cached) {
+        try {
+          applyData(JSON.parse(cached));
+        } catch (e) {}
+      }
+
       try {
         const response = await fetch(API_URL);
         const data = await response.json();
-
-        const settings = data.settings || {};
-        if (settings.UpiId) UPI_ID = String(settings.UpiId).trim();
-        if (settings.RestaurantName) {
-          RESTAURANT_NAME = String(settings.RestaurantName).trim();
-          document.getElementById("restName").innerText = RESTAURANT_NAME;
-          document.title = RESTAURANT_NAME + " - Digital Menu";
-        }
-        if (settings.WhatsAppNumber) WHATSAPP_NUMBER = String(settings.WhatsAppNumber).trim();
-
-        const rawItems = Array.isArray(data) ? data : (data.items || data.menu || []);
-
-        menuItems = rawItems.map((item, idx) => ({
-          id: item.id || idx + 1,
-          name: item.name || item.Name || item.item || item.Item || "Item",
-          price: Number(item.price || item.Price || item.rate || item.Rate || 0)
-        }));
-
-        if (menuItems.length === 0) {
-          document.getElementById("menuContainer").innerHTML = "<div class='loading'>Sheet mein koi menu item nahi mila.</div>";
-          return;
-        }
-        renderMenu();
+        localStorage.setItem(CACHE_KEY, JSON.stringify(data));
+        applyData(data);
       } catch (err) {
-        document.getElementById("menuContainer").innerHTML = "<div class='loading'>Menu load karne mein dikkat aayi. Page refresh karein.</div>";
+        if (menuItems.length === 0) {
+          document.getElementById("menuContainer").innerHTML = "<div class='loading'>Menu load karne mein dikkat aayi. Page refresh karein.</div>";
+        }
       }
     }
 
@@ -146,7 +162,7 @@
         return;
       }
       const note = encodeURIComponent(`Table ${tableNo} Order`);
-      const name = encodeURIComponent(RESTAURANT_NAME);
+      const name = encodeURIComponent(RESTAURANT_NAME || "Restaurant");
       const upiUrl = `upi://pay?pa=${UPI_ID}&pn=${name}&mc=5812&am=${total}&cu=INR&tn=${note}&tr=${Date.now()}`;
       window.location.href = upiUrl;
     }
@@ -155,6 +171,10 @@
       const total = calculateTotal();
       if (total === 0) {
         alert("Pehle menu se koi item select karein!");
+        return;
+      }
+      if (!WHATSAPP_NUMBER) {
+        alert("Sheet mein WhatsApp Number nahi mila!");
         return;
       }
       let message = `*New Order - ${RESTAURANT_NAME}*\n`;
