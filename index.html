@@ -86,6 +86,7 @@
 
   <script>
     const API_URL = "https://script.google.com/macros/s/AKfycbwUZI0yhU9aSQ_WYgAP_RnJomw-v-uGZJH_Dr3Jt-2rzi8ntcHuezlxk5zQaUg70ggW/exec";
+    const ORDER_API_URL = "https://script.google.com/macros/s/AKfycbyA6DHUPb2QwHjG7tsmYbW1w2ve_0k1A-8WkbCEqdfhIjtAQdkmuPziYzt8UMek8-xy/exec";
     const CACHE_KEY = "cafe_menu_cache_v3";
 
     let UPI_ID = "";
@@ -222,13 +223,31 @@
       const total = calculateTotal();
       if (total === 0) { alert("Pehle menu se koi item select karein!"); return; }
       if (!WHATSAPP_NUMBER) { alert("Sheet mein WhatsApp Number nahi mila!"); return; }
-      let message = `*New Order - ${RESTAURANT_NAME}*\n`;
-      message += `Table No: ${tableNo}\n\n`;
+
+      let itemsList = "";
       menuItems.forEach(item => {
         if (item.available && cart[item.id] > 0) {
-          message += `${item.name} x ${cart[item.id]} = ₹${item.price * cart[item.id]}\n`;
+          itemsList += `${item.name} x ${cart[item.id]} = ₹${item.price * cart[item.id]}\n`;
         }
       });
+
+      // 1. Order ko automatically Google Sheet (Orders tab) aur Telegram Group mein bhejo
+      fetch(ORDER_API_URL, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          customer: "Table Customer",
+          tableNo: "Table " + tableNo,
+          items: itemsList.trim(),
+          total: String(total)
+        })
+      }).catch(err => console.error("Telegram/Sheet log error:", err));
+
+      // 2. Normal WhatsApp chat kholo
+      let message = `*New Order - ${RESTAURANT_NAME}*\n`;
+      message += `Table No: ${tableNo}\n\n`;
+      message += itemsList;
       message += `\n*Total: ₹${total}*`;
       const waUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
       window.open(waUrl, "_blank");
