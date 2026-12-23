@@ -6,21 +6,49 @@
   <title>Digital Menu</title>
   <style>
     body { font-family: Arial, sans-serif; margin: 0; padding: 15px; background: #f4f4f4; }
-    h2 { text-align: center; color: #333; margin-bottom: 5px; }
-    .table-box { text-align: center; margin-bottom: 15px; font-weight: bold; color: #d35400; }
+    .header { text-align: center; margin-bottom: 10px; }
+    .cafe-logo {
+      width: 75px; height: 75px; border-radius: 50%; object-fit: cover;
+      border: 2px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+      display: none; margin: 0 auto 8px auto;
+    }
+    h2 { text-align: center; color: #333; margin: 0 0 5px 0; }
+    .table-box { text-align: center; margin-bottom: 15px; font-weight: bold; color: #d35400; font-size: 14px; }
     .loading { text-align: center; color: #666; padding: 20px; font-size: 16px; }
     .menu-item {
-      background: #fff; padding: 12px; margin-bottom: 10px; border-radius: 8px;
-      display: flex; justify-content: space-between; align-items: center;
-      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+      background: #fff; padding: 12px; margin-bottom: 10px; border-radius: 10px;
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.08);
     }
-    .item-info h4 { margin: 0 0 4px 0; font-size: 16px; }
-    .item-info p { margin: 0; color: #555; font-size: 14px; }
-    .qty-controls { display: flex; align-items: center; gap: 8px; }
+    .menu-item.sold-out-card { opacity: 0.65; background: #fafafa; }
+    .item-info { flex: 1; }
+    .item-title-row { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; flex-wrap: wrap; }
+    .diet-dot {
+      width: 12px; height: 12px; border: 1.5px solid #27ae60; border-radius: 2px;
+      display: inline-flex; justify-content: center; align-items: center; flex-shrink: 0;
+    }
+    .diet-dot::after {
+      content: ""; width: 6px; height: 6px; background: #27ae60; border-radius: 50%;
+    }
+    .diet-dot.non-veg { border-color: #e74c3c; }
+    .diet-dot.non-veg::after { background: #e74c3c; }
+    .item-info h4 { margin: 0; font-size: 15px; color: #222; }
+    .item-desc { margin: 2px 0 4px 0; color: #777; font-size: 12px; line-height: 1.3; }
+    .item-price { margin: 0; color: #333; font-size: 14px; font-weight: bold; }
+    .sold-badge {
+      background: #ffebee; color: #c62828; font-size: 11px; font-weight: bold;
+      padding: 3px 7px; border-radius: 4px; border: 1px solid #ef9a9a;
+    }
+    .avail-badge {
+      background: #e8f5e9; color: #2e7d32; font-size: 11px; font-weight: bold;
+      padding: 2px 6px; border-radius: 4px;
+    }
+    .qty-controls { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
     .qty-controls button {
       background: #27ae60; color: white; border: none; width: 28px; height: 28px;
-      border-radius: 5px; font-size: 18px; cursor: pointer;
+      border-radius: 6px; font-size: 18px; cursor: pointer;
     }
+    .qty-controls button:disabled { background: #ccc; cursor: not-allowed; }
     .cart-summary {
       position: sticky; bottom: 0; background: #fff; padding: 15px;
       border-radius: 12px 12px 0 0; box-shadow: 0 -2px 10px rgba(0,0,0,0.15);
@@ -37,8 +65,11 @@
 </head>
 <body>
 
-  <h2 id="restName">Loading...</h2>
-  <div class="table-box" id="tableInfo">Table: 1</div>
+  <div class="header">
+    <img id="cafeLogo" class="cafe-logo" src="" alt="Logo">
+    <h2 id="restName">Loading...</h2>
+    <div class="table-box" id="tableInfo">Table: 1</div>
+  </div>
 
   <div id="menuContainer">
     <div class="loading">Menu load ho raha hai...</div>
@@ -55,7 +86,7 @@
 
   <script>
     const API_URL = "https://script.google.com/macros/s/AKfycbwUZI0yhU9aSQ_WYgAP_RnJomw-v-uGZJH_Dr3Jt-2rzi8ntcHuezlxk5zQaUg70ggW/exec";
-    const CACHE_KEY = "cafe_menu_cache_v2";
+    const CACHE_KEY = "cafe_menu_cache_v3";
 
     let UPI_ID = "";
     let RESTAURANT_NAME = "";
@@ -70,24 +101,37 @@
 
     function applyData(data) {
       const settings = data.settings || {};
-      if (settings.UpiId) {
-        UPI_ID = String(settings.UpiId).trim();
-      }
+      if (settings.UpiId) UPI_ID = String(settings.UpiId).trim();
       if (settings.RestaurantName) {
         RESTAURANT_NAME = String(settings.RestaurantName).trim();
         document.getElementById("restName").innerText = RESTAURANT_NAME;
         document.title = RESTAURANT_NAME + " - Digital Menu";
       }
-      if (settings.WhatsAppNumber) {
-        WHATSAPP_NUMBER = String(settings.WhatsAppNumber).trim();
+      if (settings.WhatsAppNumber) WHATSAPP_NUMBER = String(settings.WhatsAppNumber).trim();
+
+      const logo = settings.LogoUrl || settings.logoUrl || settings.Logo || "";
+      if (logo) {
+        const imgEl = document.getElementById("cafeLogo");
+        imgEl.src = String(logo).trim();
+        imgEl.style.display = "block";
       }
 
       const rawItems = Array.isArray(data) ? data : (data.items || data.menu || []);
-      menuItems = rawItems.map((item, idx) => ({
-        id: item.id || idx + 1,
-        name: item.name || item.Name || item.item || item.Item || "Item",
-        price: Number(item.price || item.Price || item.rate || item.Rate || 0)
-      }));
+      menuItems = rawItems.map((item, idx) => {
+        const availRaw = item.available !== undefined ? item.available : item.Available;
+        const isAvailable = !(availRaw === false || String(availRaw).toLowerCase() === "false" || String(availRaw).toLowerCase() === "no");
+        const dietRaw = String(item.diet || item.Diet || "Veg").toLowerCase();
+        const isNonVeg = dietRaw.includes("non");
+
+        return {
+          id: item.id || idx + 1,
+          name: item.name || item.Name || item.item || item.Item || "Item",
+          desc: item.description || item.Description || "",
+          price: Number(item.price || item.Price || item.rate || item.Rate || 0),
+          available: isAvailable,
+          isNonVeg: isNonVeg
+        };
+      });
 
       if (menuItems.length > 0) {
         renderMenu();
@@ -97,9 +141,7 @@
     async function loadMenu() {
       const cached = localStorage.getItem(CACHE_KEY);
       if (cached) {
-        try {
-          applyData(JSON.parse(cached));
-        } catch (e) {}
+        try { applyData(JSON.parse(cached)); } catch (e) {}
       }
 
       try {
@@ -119,16 +161,31 @@
       container.innerHTML = "";
       menuItems.forEach(item => {
         const qty = cart[item.id] || 0;
+        const dotClass = item.isNonVeg ? "diet-dot non-veg" : "diet-dot";
+        const cardClass = item.available ? "menu-item" : "menu-item sold-out-card";
+        const statusHtml = item.available
+          ? `<span class="avail-badge">Available</span>`
+          : `<span class="sold-badge">Sold Out</span>`;
+        const descHtml = item.desc ? `<p class="item-desc">${item.desc}</p>` : "";
+
         container.innerHTML += `
-          <div class="menu-item">
+          <div class="${cardClass}">
             <div class="item-info">
-              <h4>${item.name}</h4>
-              <p>₹${item.price}</p>
+              <div class="item-title-row">
+                <span class="${dotClass}"></span>
+                <h4>${item.name}</h4>
+                ${statusHtml}
+              </div>
+              ${descHtml}
+              <p class="item-price">₹${item.price}</p>
             </div>
             <div class="qty-controls">
-              <button onclick="updateQty(${item.id}, -1)">-</button>
-              <span>${qty}</span>
-              <button onclick="updateQty(${item.id}, 1)">+</button>
+              ${item.available
+                ? `<button onclick="updateQty(${item.id}, -1)">-</button>
+                   <span>${qty}</span>
+                   <button onclick="updateQty(${item.id}, 1)">+</button>`
+                : `<button disabled>+</button>`
+              }
             </div>
           </div>
         `;
@@ -145,7 +202,7 @@
     function calculateTotal() {
       let total = 0;
       menuItems.forEach(item => {
-        total += (cart[item.id] || 0) * item.price;
+        if (item.available) total += (cart[item.id] || 0) * item.price;
       });
       document.getElementById("totalPrice").innerText = total;
       return total;
@@ -153,14 +210,8 @@
 
     function payViaUPI() {
       const total = calculateTotal();
-      if (total === 0) {
-        alert("Pehle menu se koi item select karein!");
-        return;
-      }
-      if (!UPI_ID) {
-        alert("Sheet mein UPI ID nahi mili!");
-        return;
-      }
+      if (total === 0) { alert("Pehle menu se koi item select karein!"); return; }
+      if (!UPI_ID) { alert("Sheet mein UPI ID nahi mili!"); return; }
       const note = encodeURIComponent(`Table ${tableNo} Order`);
       const name = encodeURIComponent(RESTAURANT_NAME || "Restaurant");
       const upiUrl = `upi://pay?pa=${UPI_ID}&pn=${name}&mc=5812&am=${total}&cu=INR&tn=${note}&tr=${Date.now()}`;
@@ -169,18 +220,12 @@
 
     function orderOnWhatsApp() {
       const total = calculateTotal();
-      if (total === 0) {
-        alert("Pehle menu se koi item select karein!");
-        return;
-      }
-      if (!WHATSAPP_NUMBER) {
-        alert("Sheet mein WhatsApp Number nahi mila!");
-        return;
-      }
+      if (total === 0) { alert("Pehle menu se koi item select karein!"); return; }
+      if (!WHATSAPP_NUMBER) { alert("Sheet mein WhatsApp Number nahi mila!"); return; }
       let message = `*New Order - ${RESTAURANT_NAME}*\n`;
       message += `Table No: ${tableNo}\n\n`;
       menuItems.forEach(item => {
-        if (cart[item.id] > 0) {
+        if (item.available && cart[item.id] > 0) {
           message += `${item.name} x ${cart[item.id]} = ₹${item.price * cart[item.id]}\n`;
         }
       });
