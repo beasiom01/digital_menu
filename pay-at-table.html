@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Yummy Yummy Cafe - Digital Menu</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 0; padding: 15px; background: #f4f4f4; }
+    h2 { text-align: center; color: #333; margin-bottom: 5px; }
+    .table-box { text-align: center; margin-bottom: 15px; font-weight: bold; color: #d35400; }
+    .loading { text-align: center; color: #666; padding: 20px; font-size: 16px; }
+    .menu-item {
+      background: #fff; padding: 12px; margin-bottom: 10px; border-radius: 8px;
+      display: flex; justify-content: space-between; align-items: center;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    .item-info h4 { margin: 0 0 4px 0; font-size: 16px; }
+    .item-info p { margin: 0; color: #555; font-size: 14px; }
+    .qty-controls { display: flex; align-items: center; gap: 8px; }
+    .qty-controls button {
+      background: #27ae60; color: white; border: none; width: 28px; height: 28px;
+      border-radius: 5px; font-size: 18px; cursor: pointer;
+    }
+    .cart-summary {
+      position: sticky; bottom: 0; background: #fff; padding: 15px;
+      border-radius: 12px 12px 0 0; box-shadow: 0 -2px 10px rgba(0,0,0,0.15);
+      margin-top: 20px;
+    }
+    .total-row { display: flex; justify-content: space-between; font-size: 18px; font-weight: bold; margin-bottom: 8px; }
+    .pay-note {
+      text-align: center; font-size: 13px; color: #555; background: #fff3cd;
+      padding: 6px; border-radius: 6px; margin-bottom: 10px; border: 1px solid #ffeeba;
+    }
+    .btn-whatsapp {
+      width: 100%; padding: 13px; border: none; border-radius: 8px;
+      font-size: 16px; font-weight: bold; color: white; cursor: pointer;
+      background: #25D366;
+    }
+  </style>
+</head>
+<body>
+
+  <h2 id="restName">Yummy Yummy Cafe</h2>
+  <div class="table-box" id="tableInfo">Table: 1</div>
+
+  <div id="menuContainer">
+    <div class="loading">Menu load ho raha hai...</div>
+  </div>
+
+  <div class="cart-summary">
+    <div class="total-row">
+      <span>Total Bill:</span>
+      <span>₹<span id="totalPrice">0</span></span>
+    </div>
+    <div class="pay-note">💳 Payment table par (Cash / QR se) karein</div>
+    <button class="btn-whatsapp" onclick="orderOnWhatsApp()">Order on WhatsApp</button>
+  </div>
+
+  <script>
+    const API_URL = "https://script.google.com/macros/s/AKfycbwUZI0yhU9aSQ_WYgAP_RnJomw-v-uGZJH_Dr3Jt-2rzi8ntcHuezlxk5zQaUg70ggW/exec";
+    let RESTAURANT_NAME = "Yummy Yummy Cafe";
+    let WHATSAPP_NUMBER = "919170456497";
+
+    const params = new URLSearchParams(window.location.search);
+    const tableNo = params.get("table") || "1";
+    document.getElementById("tableInfo").innerText = "Table No: " + tableNo;
+
+    let menuItems = [];
+    const cart = {};
+
+    async function loadMenu() {
+      try {
+        const response = await fetch(API_URL);
+        const data = await response.json();
+
+        const settings = data.settings || {};
+        if (settings.RestaurantName) {
+          RESTAURANT_NAME = String(settings.RestaurantName).trim();
+          document.getElementById("restName").innerText = RESTAURANT_NAME;
+          document.title = RESTAURANT_NAME + " - Digital Menu";
+        }
+        if (settings.WhatsAppNumber) {
+          WHATSAPP_NUMBER = String(settings.WhatsAppNumber).trim();
+        }
+
+        const rawItems = Array.isArray(data) ? data : (data.items || data.menu || []);
+
+        menuItems = rawItems.map((item, idx) => ({
+          id: item.id || idx + 1,
+          name: item.name || item.Name || item.item || item.Item || "Item",
+          price: Number(item.price || item.Price || item.rate || item.Rate || 0)
+        }));
+
+        if (menuItems.length === 0) {
+          document.getElementById("menuContainer").innerHTML = "<div class='loading'>Sheet mein koi menu item nahi mila.</div>";
+          return;
+        }
+        renderMenu();
+      } catch (err) {
+        document.getElementById("menuContainer").innerHTML = "<div class='loading'>Menu load karne mein dikkat aayi. Page refresh karein.</div>";
+      }
+    }
+
+    function renderMenu() {
+      const container = document.getElementById("menuContainer");
+      container.innerHTML = "";
+      menuItems.forEach(item => {
+        const qty = cart[item.id] || 0;
+        container.innerHTML += `
+          <div class="menu-item">
+            <div class="item-info">
+              <h4>${item.name}</h4>
+              <p>₹${item.price}</p>
+            </div>
+            <div class="qty-controls">
+              <button onclick="updateQty(${item.id}, -1)">-</button>
+              <span>${qty}</span>
+              <button onclick="updateQty(${item.id}, 1)">+</button>
+            </div>
+          </div>
+        `;
+      });
+      calculateTotal();
+    }
+
+    function updateQty(id, change) {
+      cart[id] = (cart[id] || 0) + change;
+      if (cart[id] < 0) cart[id] = 0;
+      renderMenu();
+    }
+
+    function calculateTotal() {
+      let total = 0;
+      menuItems.forEach(item => {
+        total += (cart[item.id] || 0) * item.price;
+      });
+      document.getElementById("totalPrice").innerText = total;
+      return total;
+    }
+
+    function orderOnWhatsApp() {
+      const total = calculateTotal();
+      if (total === 0) {
+        alert("Pehle menu se koi item select karein!");
+        return;
+      }
+      let message = `*New Order - ${RESTAURANT_NAME}*\n`;
+      message += `Table No: ${tableNo}\n\n`;
+      menuItems.forEach(item => {
+        if (cart[item.id] > 0) {
+          message += `${item.name} x ${cart[item.id]} = ₹${item.price * cart[item.id]}\n`;
+        }
+      });
+      message += `\n*Total: ₹${total}*\n`;
+      message += `_Payment: Table par (Cash/QR)_`;
+      const waUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
+      window.open(waUrl, "_blank");
+    }
+
+    loadMenu();
+  </script>
+
+</body>
+</html>
